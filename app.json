@@ -1,7 +1,7 @@
 {
   "name": "BLPfs",
   "displayName": "BLPfs",
-  "apiBaseURL": "https://pfs.banglalink.net/",
+  "apiBaseURL": "https://pfsdev.banglalink.net/",
   "apiBaseURLDev": "https://pfsdev.banglalink.net/",
   "ios": {
     "bundleId": "net.banglalink.pfs",
