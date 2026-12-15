@@ -14,9 +14,15 @@ import DynamicIcon from './DynamicIcon';
 import {blBgColors, blFontSize} from '../App/Accessibilities';
 import LinearGradient from 'react-native-linear-gradient';
 import {useNavigation} from '@react-navigation/native';
+import {
+  unansweredCount,
+  useSafetyAlerts,
+} from '../Services/SafetyServices/SafetyAlertStore';
 
 const CustomHeaderComponent = props => {
   const navigation = useNavigation();
+  // Red dot while a safety alert is waiting for this employee's reply.
+  const pendingAlerts = unansweredCount(useSafetyAlerts());
   return (
     <SafeAreaView>
       <StatusBar translucent backgroundColor="transparent" />
@@ -48,12 +54,23 @@ const CustomHeaderComponent = props => {
               </View>
             </TouchableOpacity>
             <View style={styles.notifyStyle}>
-              <DynamicIcon
-                iconName={'notifications-active'}
-                iconType={'MaterialIcons'}
-                iconSize={24}
-                iconColor={'#fff'}
-              />
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={
+                  pendingAlerts > 0
+                    ? `Notifications, ${pendingAlerts} safety alert waiting for your reply`
+                    : 'Notifications'
+                }
+                hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
+                onPress={() => navigation.navigate('SafetyAlertsHome')}>
+                <DynamicIcon
+                  iconName={'notifications-active'}
+                  iconType={'MaterialIcons'}
+                  iconSize={24}
+                  iconColor={'#fff'}
+                />
+                {pendingAlerts > 0 ? <View style={styles.bellDot} /> : null}
+              </TouchableOpacity>
             </View>
           </View>
           <View style={styles.searchPortion}>
@@ -120,6 +137,17 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'flex-end',
     paddingRight: 10,
+  },
+  bellDot: {
+    position: 'absolute',
+    top: -1,
+    right: -1,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: '#E0412F',
+    borderWidth: 1.5,
+    borderColor: '#fff',
   },
   searchPortion: {
     margin: 10,

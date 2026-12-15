@@ -46,6 +46,22 @@ import OnboardingScreen from '../Screens/welcome/Onboard';
 import {SessionWatcher} from '../Services/SessionProvider';
 import sessionManager, {clearSessionStorage} from '../Services/SessionManager';
 import AppConfigScreen from '../Screens/Admin/AppConfigScreen';
+import SafetyAlertsHome from '../Screens/Safety/SafetyAlertsHome';
+import SafetyMarkedSafe from '../Screens/Safety/SafetyMarkedSafe';
+import SafetyHelpOnTheWay from '../Screens/Safety/SafetyHelpOnTheWay';
+import EmergencyAssistance from '../Screens/Safety/EmergencyAssistance';
+import EmergencyRequestSent from '../Screens/Safety/EmergencyRequestSent';
+import SafetyAlertWatcher from '../Screens/Safety/SafetyAlertWatcher';
+import SafetyErrorBoundary, {
+  withSafetyBoundary,
+} from '../Screens/Safety/SafetyErrorBoundary';
+
+// Safety screens never crash the app: a render error shows call buttons.
+const SafeSafetyAlertsHome = withSafetyBoundary(SafetyAlertsHome);
+const SafeSafetyMarkedSafe = withSafetyBoundary(SafetyMarkedSafe);
+const SafeSafetyHelpOnTheWay = withSafetyBoundary(SafetyHelpOnTheWay);
+const SafeEmergencyAssistance = withSafetyBoundary(EmergencyAssistance);
+const SafeEmergencyRequestSent = withSafetyBoundary(EmergencyRequestSent);
 
 const navigationTheme = {
   ...DefaultTheme,
@@ -280,8 +296,36 @@ const StackNav = () => {
           component={AppConfigScreen}
           options={{title: 'App Settings'}}
         />
+
+        {/* Safety & Emergency: these screens draw their own headers */}
+        <Stack.Group screenOptions={{headerShown: false}}>
+          <Stack.Screen
+            name="SafetyAlertsHome"
+            component={SafeSafetyAlertsHome}
+          />
+          <Stack.Screen
+            name="SafetyMarkedSafe"
+            component={SafeSafetyMarkedSafe}
+          />
+          <Stack.Screen
+            name="SafetyHelpOnTheWay"
+            component={SafeSafetyHelpOnTheWay}
+          />
+          <Stack.Screen
+            name="EmergencyAssistance"
+            component={SafeEmergencyAssistance}
+            options={{animation: 'slide_from_bottom'}}
+          />
+          <Stack.Screen
+            name="EmergencyRequestSent"
+            component={SafeEmergencyRequestSent}
+          />
+        </Stack.Group>
       </Stack.Navigator>
       <SessionWatcher />
+      <SafetyErrorBoundary silent>
+        <SafetyAlertWatcher />
+      </SafetyErrorBoundary>
     </NavigationContainer>
   );
 };

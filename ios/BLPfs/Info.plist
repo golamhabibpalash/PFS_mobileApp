@@ -42,11 +42,11 @@
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>This app needs access to save files in your documents folder.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
-	<string>This app requires access to your location for parking feature.</string>
+	<string>PFS uses your location for parking, and to tell Security where you are when you ask for help in an emergency.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>This app requires access to your location for parking feature.</string>
+	<string>PFS uses your location for parking, and to tell Security where you are when you ask for help in an emergency.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>This app requires access to your location for parking feature.</string>
+	<string>PFS uses your location for parking, and to tell Security where you are when you ask for help in an emergency.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>This app requires access to camera to scan QR and update profile.</string>
 	<key>UIAppFonts</key>
