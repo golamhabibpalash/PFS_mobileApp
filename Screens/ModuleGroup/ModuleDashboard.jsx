@@ -12,6 +12,35 @@ import {useSelector, useDispatch} from 'react-redux';
 import {useAuthState} from '../../Navigation/AuthContext';
 import {loadSubMenus} from '../../Services/CommonServices/ModuleHomeMenuProcessSlice';
 import {useNavigation} from '@react-navigation/native';
+import {safetyColors} from '../Safety/SafetyComponents';
+
+// Security group: every employee can open Security Alerts (alerts to answer and
+// Emergency Assistance), so the tile is built in rather than taken from the
+// server menu, which only lists items behind a permission. A server menu entry
+// for the same page replaces it, so it never shows twice.
+const SAFETY_URL = 'SafetyAlertsHome';
+const SAFETY_TILE = {
+  RootTitle: 'Security Alerts',
+  RootUrl: SAFETY_URL,
+  // same icon and colour as the Security Alerts quick link on the home screen
+  RootIcon: 'shield-checkmark-outline',
+  RootIconType: 'Ionicons',
+  RootIconColor: safetyColors.red,
+  RootPFS: 'S',
+  builtIn: true,
+};
+
+/** The menu entries to render (other groups' entries render as empty spacers, as before). */
+export const moduleTiles = (dynamicMenu, pfs) => {
+  const menu = dynamicMenu || [];
+  const hasSafety = menu.some(
+    n => n.RootUrl === SAFETY_URL && n.RootPFS === 'S',
+  );
+  return pfs === 'S' && !hasSafety ? [SAFETY_TILE, ...menu] : menu;
+};
+
+const isTile = (rootNode, pfs) =>
+  !!rootNode.RootUrl && rootNode.RootPFS === pfs;
 
 const ModuleDashboard = () => {
   const dispatch = useDispatch();
@@ -21,12 +50,16 @@ const ModuleDashboard = () => {
   const RenderModuleGroup = () => {
     return (
       <>
-        {authState.DynamicMenu.map((rootNode, index) =>
-          rootNode.RootUrl && rootNode.RootPFS === pfs ? (
+        {moduleTiles(authState.DynamicMenu, pfs).map((rootNode, index) =>
+          isTile(rootNode, pfs) ? (
             <TouchableOpacity
               style={styles.moduleBlock}
               key={index}
               onPress={() => {
+                if (rootNode.builtIn) {
+                  navigation.navigate(rootNode.RootUrl);
+                  return;
+                }
                 dispatch(
                   loadSubMenus({
                     dynamicMenu: authState.DynamicMenu,
@@ -42,7 +75,7 @@ const ModuleDashboard = () => {
                   iconName={rootNode.RootIcon}
                   iconType={rootNode.RootIconType}
                   iconSize={35}
-                  iconColor={'#000'}
+                  iconColor={rootNode.RootIconColor || '#000'}
                 />
               </View>
               <View style={styles.moduleTitleTextArea}>
@@ -50,7 +83,7 @@ const ModuleDashboard = () => {
               </View>
             </TouchableOpacity>
           ) : (
-            <View key={index}></View>
+            <View key={index} />
           ),
         )}
       </>

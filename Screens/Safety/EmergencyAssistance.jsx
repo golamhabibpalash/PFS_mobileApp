@@ -1,8 +1,12 @@
 // Design page 6: the SOS / Emergency button.
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useSelector} from 'react-redux';
 import DynamicIcon from '../../Components/DynamicIcon';
 import {
@@ -21,9 +26,17 @@ import {
   safetyStyles,
 } from './SafetyComponents';
 import NoInternetSheet from './NoInternetSheet';
-import {buildSosSms, runSafely} from './safetyActions';
+import VoiceRecorder from './VoiceRecorder';
+import LocationPicker from './LocationPicker';
+import {
+  buildSosSms,
+  hasQuickMessage,
+  runSafely,
+  toggleQuickMessage,
+} from './safetyActions';
 import {
   errorMessage,
+  getCachedSafetyConfig,
   getSafetyConfig,
   isNetworkError,
   sendEmergency,
@@ -34,80 +47,78 @@ import {
   hasCoordinates,
 } from '../../Services/SafetyServices/SafetyLocation';
 
-/** A drawn street-map backdrop with the "you are here" dot. */
-const MapBackdrop = () => (
-  <View style={styles.map}>
-    <View
-      style={[
-        styles.road,
-        {
-          top: 70,
-          left: -20,
-          right: -20,
-          height: 22,
-          transform: [{rotate: '-7deg'}],
-        },
-      ]}
-    />
-    <View
-      style={[
-        styles.road,
-        {
-          top: 150,
-          left: -20,
-          right: -20,
-          height: 20,
-          transform: [{rotate: '-4deg'}],
-        },
-      ]}
-    />
-    <View
-      style={[
-        styles.road,
-        {
-          top: -20,
-          bottom: -20,
-          left: 70,
-          width: 20,
-          transform: [{rotate: '-5deg'}],
-        },
-      ]}
-    />
-    <View
-      style={[
-        styles.road,
-        {
-          top: -20,
-          bottom: -20,
-          right: 90,
-          width: 18,
-          transform: [{rotate: '3deg'}],
-        },
-      ]}
-    />
-    <View
-      style={[
-        styles.block,
-        {top: 95, left: 20, width: 90, height: 55, backgroundColor: '#D6E8CF'},
-      ]}
-    />
-    <View style={[styles.block, {top: 85, right: 20, width: 80, height: 70}]} />
-    <View style={styles.pulse} />
-    <View style={styles.dotRing}>
-      <View style={styles.dot} />
+/** Ready-made phrases (set by the admin): a tap adds one to the message, a second tap removes it. */
+const QuickMessages = ({phrases, message, onChange}) =>
+  phrases.length ? (
+    <View style={styles.chips}>
+      {phrases.map(phrase => {
+        const on = hasQuickMessage(message, phrase);
+        return (
+          <TouchableOpacity
+            key={phrase}
+            onPress={() => onChange(toggleQuickMessage(message, phrase))}
+            style={[styles.chip, on && styles.chipOn]}
+            accessibilityRole="button"
+            accessibilityState={{selected: on}}
+            accessibilityLabel={on ? `Remove: ${phrase}` : `Add: ${phrase}`}>
+            <Text style={[styles.chipText, on && styles.chipTextOn]}>
+              {on ? '✓ ' : '+ '}
+              {phrase}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
     </View>
-  </View>
-);
+  ) : null;
+
+// What the employee sees, and the button that fixes it, when no position was found
+const LOCATION_PROBLEMS = {
+  permission: {
+    caption: 'Location permission is off · type where you are',
+    action: 'Allow location and try again',
+  },
+  blocked: {
+    caption: 'Location is blocked for PFS · type where you are',
+    action: 'Open settings to allow location',
+  },
+  off: {
+    caption: 'Location is turned off on this phone · type where you are',
+    action: 'Turn on location',
+  },
+  unavailable: {
+    caption: 'Your location · type where you are',
+    action: 'Try detecting my location again',
+  },
+};
+
+const openLocationSettings = problem => {
+  if (problem === 'off' && Platform.OS === 'android') {
+    Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS').catch(() =>
+      Linking.openSettings(),
+    );
+  } else {
+    Linking.openSettings();
+  }
+};
 
 const EmergencyAssistance = ({navigation}) => {
   const employee = useSelector(s => s.UserProfileLoad?.employeeData);
-  const [config, setConfig] = useState(null);
+  // keeps the pinned buttons above the iPhone home indicator / Android navigation bar
+  const insets = useSafeAreaInsets();
+  const [config, setConfig] = useState(getCachedSafetyConfig);
   const [location, setLocation] = useState(null);
+  // the phone's own position, for the picker's "my location" button
+  const [gpsFix, setGpsFix] = useState(null);
   const [locating, setLocating] = useState(true);
   const [locationError, setLocationError] = useState(null);
-  const [editing, setEditing] = useState(false);
+  const [picking, setPicking] = useState(false);
+  // the employee put the pin on the map: a later GPS answer must not move it
+  const [pickedOnMap, setPickedOnMap] = useState(false);
+  const pickedRef = useRef(false);
   const [placeText, setPlaceText] = useState('');
   const [message, setMessage] = useState('');
+  const [voice, setVoice] = useState(null);
+  const voiceRef = useRef(null);
   const [sending, setSending] = useState(false);
   const [offlineSms, setOfflineSms] = useState(null);
 
@@ -118,9 +129,27 @@ const EmergencyAssistance = ({navigation}) => {
     setLocating(false);
     if (fix.error) {
       setLocationError(fix.error);
-      setEditing(true);
     } else {
-      setLocation(fix);
+      setGpsFix(fix);
+      if (!pickedRef.current) {
+        setLocation(fix);
+      }
+    }
+  };
+
+  // OK in the map picker: the point under the pin (none without the map) and the name
+  const onPicked = ({latitude, longitude, name}) => {
+    setPicking(false);
+    setPlaceText(name);
+    if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+      pickedRef.current = true;
+      setPickedOnMap(true);
+      setLocation({
+        latitude,
+        longitude,
+        accuracy: null,
+        capturedOn: Date.now(),
+      });
     }
   };
 
@@ -131,13 +160,31 @@ const EmergencyAssistance = ({navigation}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Back from phone Settings, opened with the button below: try again. Only
+  // then: Android's own location dialog also sends the app to the background,
+  // and retrying after the employee says "No thanks" would show it again.
+  const sentToSettings = useRef(false);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active' && sentToSettings.current) {
+        sentToSettings.current = false;
+        locate();
+      }
+    });
+    return () => sub.remove();
+    // locate is recreated each render and only reads state setters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const sendUnsafe = async () => {
+    // a recording still running when Send is pressed is stopped and kept
+    const recorded = voiceRef.current ? await voiceRef.current.finish() : voice;
     const outgoing = {...(location || {}), text: placeText.trim()};
     if (!hasCoordinates(outgoing) && !outgoing.text) {
-      setEditing(true);
       Alert.alert(
         'Where are you?',
-        'Your location could not be detected. Type where you are (building, floor, room) and press Send again.',
+        'Your location could not be detected. Choose it on the map or type where you are (building, floor, room), then press Send again.',
+        [{text: 'Choose location', onPress: () => setPicking(true)}],
       );
       return;
     }
@@ -150,6 +197,8 @@ const EmergencyAssistance = ({navigation}) => {
         sentAt: Date.now(),
         message: message.trim(),
         location: outgoing,
+        // uploaded by the next screen, so it never delays the request
+        voice: recorded || null,
       });
     } catch (error) {
       if (isNetworkError(error)) {
@@ -186,49 +235,49 @@ const EmergencyAssistance = ({navigation}) => {
     ? 'Finding your location…'
     : 'Location not available';
 
-  const locationCaption = locating
+  const locationCaption = pickedOnMap
+    ? 'Your location · chosen on the map'
+    : locating
     ? 'Your location · detecting'
     : hasCoordinates(location)
     ? `Your location · auto-detected${
         location.accuracy ? ` ±${Math.round(location.accuracy)} m` : ''
       }`
-    : locationError === 'permission'
-    ? 'Location permission is off · type where you are'
-    : 'Your location · type where you are';
+    : (LOCATION_PROBLEMS[locationError] || LOCATION_PROBLEMS.unavailable)
+        .caption;
+
+  // blocked or switched off: only the phone's settings can fix it
+  const needsSettings = locationError === 'blocked' || locationError === 'off';
+  const fixLocation = () => {
+    if (needsSettings) {
+      sentToSettings.current = true;
+      openLocationSettings(locationError);
+    } else {
+      locate();
+    }
+  };
 
   const emergencyNumber = config?.emergencyNumber || '999';
 
   return (
     <View style={safetyStyles.page}>
-      <SafetyHeader title="Emergency Safety Assistance" icon="close" />
-      <ScrollView
-        contentContainerStyle={{paddingBottom: 40}}
-        keyboardShouldPersistTaps="handled">
-        <MapBackdrop />
-        <View style={{padding: 16}}>
-          <Card style={styles.locCard}>
-            <DynamicIcon
-              iconName="location-outline"
-              iconType="Ionicons"
-              iconSize={28}
-              iconColor={safetyColors.red}
-              iconStyles={{marginRight: 12}}
-            />
-            <View style={{flex: 1}}>
-              <Text style={safetyStyles.label}>{locationCaption}</Text>
-              {editing ? (
-                <TextInput
-                  value={placeText}
-                  onChangeText={setPlaceText}
-                  placeholder="e.g. Tiger's Den, Level 6, pantry"
-                  placeholderTextColor={safetyColors.faint}
-                  style={styles.placeInput}
-                  maxLength={500}
-                  autoFocus={!locating && !hasCoordinates(location)}
-                />
-              ) : (
+      <SafetyHeader title="Emergency Assistance" icon="close" />
+      <KeyboardAvoidingView
+        style={{flex: 1}}
+        // Android too: from Android 15 the app is drawn full-screen and the
+        // window no longer shrinks for the keyboard (where it still does, the
+        // keyboard no longer overlaps and this adds nothing)
+        behavior="padding">
+        <ScrollView
+          style={{flex: 1}}
+          contentContainerStyle={{paddingBottom: 16}}
+          keyboardShouldPersistTaps="handled">
+          <View style={{padding: 16}}>
+            <Card style={styles.locCard}>
+              <View style={{flex: 1}}>
+                <Text style={safetyStyles.label}>{locationCaption}</Text>
                 <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                  {locating ? (
+                  {locating && !pickedOnMap ? (
                     <ActivityIndicator
                       size="small"
                       color={safetyColors.red}
@@ -237,37 +286,71 @@ const EmergencyAssistance = ({navigation}) => {
                   ) : null}
                   <Text style={styles.locText}>{locationTitle}</Text>
                 </View>
-              )}
-            </View>
-            <TouchableOpacity
-              onPress={() => setEditing(e => !e)}
-              style={{padding: 6}}>
-              <Text style={styles.edit}>{editing ? 'Done' : 'Edit'}</Text>
-            </TouchableOpacity>
-          </Card>
-          {!locating && !hasCoordinates(location) ? (
-            <TouchableOpacity
-              onPress={locate}
-              style={{alignSelf: 'flex-start', marginBottom: 10}}>
-              <Text style={styles.edit}>Try detecting my location again</Text>
-            </TouchableOpacity>
-          ) : null}
+              </View>
+              <TouchableOpacity
+                onPress={() => setPicking(true)}
+                style={styles.pickButton}
+                accessibilityRole="button"
+                accessibilityLabel="Choose your location on the map">
+                <DynamicIcon
+                  iconName="location"
+                  iconType="Ionicons"
+                  iconSize={26}
+                  iconColor="#fff"
+                />
+              </TouchableOpacity>
+            </Card>
+            {!locating && !hasCoordinates(location) ? (
+              <TouchableOpacity
+                onPress={fixLocation}
+                style={{alignSelf: 'flex-start', marginBottom: 10}}>
+                <Text style={styles.edit}>
+                  {
+                    (
+                      LOCATION_PROBLEMS[locationError] ||
+                      LOCATION_PROBLEMS.unavailable
+                    ).action
+                  }
+                </Text>
+              </TouchableOpacity>
+            ) : null}
 
-          <Card>
-            <Text style={safetyStyles.label}>
-              What is happening? (optional)
+            <Card>
+              <Text style={safetyStyles.label}>
+                What is happening? (optional)
+              </Text>
+              <VoiceRecorder ref={voiceRef} voice={voice} onChange={setVoice} />
+              <TextInput
+                value={message}
+                onChangeText={setMessage}
+                placeholder="Type what is happening"
+                placeholderTextColor={safetyColors.faint}
+                multiline
+                maxLength={2000}
+                style={styles.message}
+              />
+              <QuickMessages
+                phrases={
+                  (config || getCachedSafetyConfig()).quickMessages || []
+                }
+                message={message}
+                onChange={text => setMessage(text.slice(0, 2000))}
+              />
+            </Card>
+
+            <Text
+              style={[safetyStyles.label, safetyStyles.center, {marginTop: 4}]}>
+              Your location is shared only when you press Send. If there is no
+              internet, the app will offer to send it by SMS.
             </Text>
-            <TextInput
-              value={message}
-              onChangeText={setMessage}
-              placeholder="Type what is happening"
-              placeholderTextColor={safetyColors.faint}
-              multiline
-              maxLength={2000}
-              style={styles.message}
-            />
-          </Card>
-
+          </View>
+        </ScrollView>
+        {/* pinned: Send and the Call buttons never scroll away or hide under the keyboard */}
+        <View
+          style={[
+            styles.footer,
+            {paddingBottom: Math.max(insets.bottom, 8) + 4},
+          ]}>
           <SafetyButton
             title="Send Message to Security"
             icon="paper-plane-outline"
@@ -294,13 +377,16 @@ const EmergencyAssistance = ({navigation}) => {
               style={styles.half}
             />
           </View>
-          <Text
-            style={[safetyStyles.label, safetyStyles.center, {marginTop: 14}]}>
-            Your location is shared only when you press Send. If there is no
-            internet, the app will offer to send it by SMS.
-          </Text>
         </View>
-      </ScrollView>
+      </KeyboardAvoidingView>
+      <LocationPicker
+        visible={picking}
+        start={location}
+        current={gpsFix}
+        name={placeText}
+        onCancel={() => setPicking(false)}
+        onDone={onPicked}
+      />
       <NoInternetSheet
         visible={!!offlineSms}
         config={config}
@@ -312,37 +398,24 @@ const EmergencyAssistance = ({navigation}) => {
 };
 
 const styles = StyleSheet.create({
-  map: {height: 230, backgroundColor: '#E9E6DF', overflow: 'hidden'},
-  road: {position: 'absolute', backgroundColor: '#FFFFFF'},
-  block: {position: 'absolute', backgroundColor: '#D5D1C8', borderRadius: 6},
-  pulse: {
-    position: 'absolute',
-    top: 115 - 60,
-    left: '50%',
-    marginLeft: -60,
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: 'rgba(200,64,47,0.2)',
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 10,
+    marginHorizontal: -4,
   },
-  dotRing: {
-    position: 'absolute',
-    top: 115 - 13,
-    left: '50%',
-    marginLeft: -13,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
+  chip: {
+    borderWidth: 1,
+    borderColor: safetyColors.redTint,
+    backgroundColor: safetyColors.card,
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    margin: 4,
   },
-  dot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: safetyColors.red,
-  },
+  chipOn: {backgroundColor: safetyColors.red, borderColor: safetyColors.red},
+  chipText: {fontSize: 14, color: safetyColors.redDark, fontWeight: '600'},
+  chipTextOn: {color: '#fff'},
   locCard: {flexDirection: 'row', alignItems: 'center'},
   locText: {
     fontSize: 17,
@@ -351,13 +424,14 @@ const styles = StyleSheet.create({
     marginTop: 2,
     flexShrink: 1,
   },
-  placeInput: {
-    fontSize: 16,
-    color: safetyColors.ink,
-    borderBottomWidth: 1,
-    borderBottomColor: safetyColors.faint,
-    paddingVertical: 4,
-    marginTop: 2,
+  pickButton: {
+    marginLeft: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: safetyColors.red,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   edit: {color: safetyColors.redDark, fontSize: 15, fontWeight: '600'},
   message: {
@@ -365,9 +439,26 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: safetyColors.ink,
     textAlignVertical: 'top',
-    marginTop: 6,
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: '#E2DED7',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  row: {flexDirection: 'row', marginTop: 14, marginHorizontal: -4},
+  row: {flexDirection: 'row', marginTop: 8, marginHorizontal: -4},
+  footer: {
+    backgroundColor: safetyColors.page,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#D9D4CC',
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: {width: 0, height: -2},
+  },
   half: {flex: 1, marginHorizontal: 4},
 });
 

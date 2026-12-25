@@ -3,6 +3,7 @@
 // (AlertId, Title, ...) property names, so every response is read through
 // `pick`, which accepts either spelling.
 import axios from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import appConfig from '../../app.json';
 
 const baseUrl = appConfig.apiBaseURL;
@@ -22,12 +23,35 @@ export const EmergencyStatus = {
   Closed: 3,
 };
 
+// Quick-message buttons on the Emergency page when the server cannot be reached
+// or does not send its own (the admin sets them in Safety > Settings).
+export const DEFAULT_QUICK_MESSAGES = [
+  'I am injured',
+  'Medical emergency',
+  'Fire or smoke',
+  'I feel unsafe',
+  'Someone is threatening me',
+  'I am trapped',
+  'Please call me',
+];
+
+// Built-in numbers (app.json `safety`) for a phone that has never reached the
+// server: the Call Security button must work without internet.
+const builtIn = appConfig.safety || {};
+const builtInNumbers = (builtIn.controlRoomNumbers || []).filter(Boolean);
 const DEFAULT_CONFIG = {
-  emergencyNumber: '999',
-  controlRoomNumber: '',
-  controlRoomNumbers: [],
-  smsFallbackNumber: '',
+  emergencyNumber: builtIn.emergencyNumber || '999',
+  controlRoomNumber: builtInNumbers[0] || '',
+  controlRoomNumbers: builtInNumbers,
+  smsFallbackNumber: builtInNumbers[0] || '',
+  quickMessages: DEFAULT_QUICK_MESSAGES,
 };
+
+// a list from the server is used as it is, even empty (the admin removed them all)
+const quickMessagesFrom = value =>
+  Array.isArray(value)
+    ? value.filter(m => typeof m === 'string' && m.trim()).map(m => m.trim())
+    : DEFAULT_QUICK_MESSAGES;
 
 export const pick = (obj, name) => {
   if (!obj) {
@@ -65,6 +89,7 @@ const normalizeAlert = a => ({
   replyNeeded: pick(a, 'replyNeeded') !== false,
   isActive: !!pick(a, 'isActive'),
   sentOn: utcDate(pick(a, 'sentOnUtc')),
+  sentBy: pick(a, 'sentBy') || 'Security Control Room',
   responseId: pick(a, 'responseId') || 0,
   response: pick(a, 'response') || 'No reply',
   respondedOn: utcDate(pick(a, 'respondedOnUtc')),
@@ -78,6 +103,23 @@ const normalizeRequest = r => ({
   createdOn: utcDate(pick(r, 'createdOnUtc')),
   acknowledgedByName: pick(r, 'acknowledgedByName') || null,
   assignedToName: pick(r, 'assignedToName') || null,
+  message: pick(r, 'message') || '',
+  // follow-up texts the employee sent from the Request sent page; null from a
+  // server that does not send them yet
+  messages: Array.isArray(pick(r, 'messages'))
+    ? pick(r, 'messages').map(m => ({
+        text: pick(m, 'text') || '',
+        sentOn: utcDate(pick(m, 'createdOnUtc')),
+      }))
+    : null,
+  // notes Security chose to show the employee; none from an older server
+  notes: (Array.isArray(pick(r, 'notes')) ? pick(r, 'notes') : [])
+    .map(n => ({
+      text: pick(n, 'text') || '',
+      byName: pick(n, 'byName') || null,
+      sentOn: utcDate(pick(n, 'createdOnUtc')),
+    }))
+    .filter(n => n.text),
 });
 
 // The server's own message when it sent one, otherwise a plain fallback.
@@ -90,31 +132,66 @@ export const isNetworkError = error =>
   !error.response &&
   (!!error.request || error.code === 'ERR_NETWORK');
 
-let cachedConfig = null;
+// the last numbers the server sent, kept on the phone for when it is offline
+export const SAFETY_CONFIG_KEY = 'safety_config';
 
-/** The numbers if already loaded this launch, otherwise the defaults. */
-export const getCachedSafetyConfig = () => cachedConfig || DEFAULT_CONFIG;
+let cachedConfig = null; // loaded from the server this launch
+let storedConfig = null; // read back from the phone
 
-/** Phone numbers for the Call buttons and the SMS fallback. Cached per launch. */
+const configFrom = data => {
+  const numbers = (pick(data, 'controlRoomNumbers') || []).filter(Boolean);
+  const controlRoomNumber = pick(data, 'controlRoomNumber') || numbers[0] || '';
+  // a server with no number set still leaves Call Security working
+  return {
+    emergencyNumber:
+      pick(data, 'emergencyNumber') || DEFAULT_CONFIG.emergencyNumber,
+    controlRoomNumber: controlRoomNumber || DEFAULT_CONFIG.controlRoomNumber,
+    controlRoomNumbers: numbers.length
+      ? numbers
+      : controlRoomNumber
+      ? [controlRoomNumber]
+      : DEFAULT_CONFIG.controlRoomNumbers,
+    smsFallbackNumber:
+      pick(data, 'smsFallbackNumber') ||
+      controlRoomNumber ||
+      DEFAULT_CONFIG.smsFallbackNumber,
+    quickMessages: quickMessagesFrom(pick(data, 'quickMessages')),
+  };
+};
+
+const readStoredConfig = async () => {
+  try {
+    const raw = await AsyncStorage.getItem(SAFETY_CONFIG_KEY);
+    if (raw) {
+      storedConfig = configFrom(JSON.parse(raw));
+    }
+  } catch (e) {
+    // nothing kept, or unreadable: the built-in numbers are used
+  }
+  return storedConfig;
+};
+
+/** The numbers already known (this launch, or kept on the phone), otherwise the built-in ones. */
+export const getCachedSafetyConfig = () =>
+  cachedConfig || storedConfig || DEFAULT_CONFIG;
+
+/**
+ * Phone numbers for the Call buttons and the SMS fallback. Loaded once per
+ * launch and kept on the phone; offline, the last kept numbers are used.
+ */
 export const getSafetyConfig = async () => {
   if (cachedConfig) {
     return cachedConfig;
   }
   try {
     const {data} = await axios.get(api('Config'), {timeout: 15000});
-    const numbers = pick(data, 'controlRoomNumbers') || [];
-    cachedConfig = {
-      emergencyNumber: pick(data, 'emergencyNumber') || '999',
-      controlRoomNumber: pick(data, 'controlRoomNumber') || numbers[0] || '',
-      controlRoomNumbers: numbers,
-      smsFallbackNumber:
-        pick(data, 'smsFallbackNumber') ||
-        pick(data, 'controlRoomNumber') ||
-        '',
-    };
+    cachedConfig = configFrom(data);
+    AsyncStorage.setItem(SAFETY_CONFIG_KEY, JSON.stringify(cachedConfig)).catch(
+      () => {},
+    );
     return cachedConfig;
   } catch (e) {
-    return DEFAULT_CONFIG;
+    return (await readStoredConfig()) || DEFAULT_CONFIG;
   }
 };
 
@@ -184,15 +261,61 @@ export const updateRequestLocation = async (requestId, location) => {
 };
 
 /**
- * "Cancel request – it was a mistake": closes the employee's own open request.
+ * "Cancel request": closes the employee's own open request (reason optional).
  * Throws on failure (callers tell the employee to call Security instead).
  */
+/** The multipart file part for a recording (AAC: .m4a on iOS, .mp4 on Android). */
+export const voiceFilePart = uri => {
+  const ext = /\.(m4a|mp4|aac)$/i.exec(uri || '')?.[1]?.toLowerCase() || 'm4a';
+  return {uri, name: `voice.${ext}`, type: 'audio/mp4'};
+};
+
+/**
+ * Uploads the voice message recorded on the Emergency page to the request just
+ * created. voice = {uri, seconds}. Sent after the request so it never delays it.
+ */
+export const uploadEmergencyVoice = async (requestId, voice) => {
+  const form = new FormData();
+  form.append('requestId', String(requestId));
+  if (voice.seconds > 0) {
+    form.append('seconds', String(Math.round(voice.seconds)));
+  }
+  form.append('audio', voiceFilePart(voice.uri));
+  await axios.post(api('EmergencyVoice'), form, {
+    headers: {'Content-Type': 'multipart/form-data'},
+    timeout: 60000,
+  });
+};
+
 export const cancelEmergencyRequest = async (requestId, reason) => {
   await axios.post(
     api('CancelRequest'),
     {RequestId: requestId, Reason: reason || null},
     {timeout: 20000},
   );
+};
+
+/** A follow-up text about an open request; Security sees it on the case page. */
+export const sendEmergencyMessage = async (requestId, text) => {
+  await axios.post(
+    api('EmployeeMessage'),
+    {RequestId: requestId, Text: text},
+    {timeout: 20000},
+  );
+};
+
+/** Tells the server this phone's push token, so alerts reach it when the app is closed. */
+export const registerPushDevice = async (token, platform) => {
+  await axios.post(
+    api('RegisterDevice'),
+    {Token: token, Platform: platform},
+    {timeout: 20000},
+  );
+};
+
+/** Stops pushes to this phone for the signed-in employee (call before signing out). */
+export const unregisterPushDevice = async token => {
+  await axios.post(api('UnregisterDevice'), {Token: token}, {timeout: 10000});
 };
 
 /** The employee's own recent emergency requests, newest first. */

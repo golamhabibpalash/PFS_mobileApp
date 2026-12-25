@@ -17,38 +17,40 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.7.260823</string>
+	<string>2.8.261225</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleVersion</key>
-	<string>45</string>
+	<string>49</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
-	<false />
+	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.business</string>
-	<key>LSRequiresIPhoneOS</key>
-	<true />
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>itms-apps</string>
 	</array>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
-		<false />
+		<false/>
 		<key>NSAllowsLocalNetworking</key>
-		<true />
+		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>This app requires access to camera to scan QR and update profile.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>This app needs access to save files in your documents folder.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>PFS uses your location for parking, and to tell Security where you are when you ask for help in an emergency.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>PFS uses your location for parking, and to tell Security where you are when you ask for help in an emergency.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>PFS uses your location for parking, and to tell Security where you are when you ask for help in an emergency.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>PFS uses your location for parking, and to tell Security where you are when you ask for help in an emergency.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>This app requires access to camera to scan QR and update profile.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>PFS uses the microphone only when you record a voice message for Security from the Emergency page.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>AntDesign.ttf</string>
@@ -68,6 +70,27 @@
 		<string>Zocial.ttf</string>
 		<string>Feather.ttf</string>
 	</array>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>SceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>
@@ -82,6 +105,6 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
-	<false />
+	<false/>
 </dict>
 </plist>

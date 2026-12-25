@@ -1,7 +1,7 @@
 {
   "name": "BLPfs",
   "displayName": "BLPfs",
-  "apiBaseURL": "https://pfsdev.banglalink.net/",
+  "apiBaseURL": "https://pfs.banglalink.net/",
   "apiBaseURLDev": "https://pfsdev.banglalink.net/",
   "ios": {
     "bundleId": "net.banglalink.pfs",
@@ -19,5 +19,13 @@
     "parkingEndpoint": "ws/parking-status",
     "cafeteriaEndpoint": "ws/cafeteria-status",
     "fallbackIntervalMs": 15000
+  },
+  "safety": {
+    "_comment": "Used only until the phone has loaded Safety > Settings from the server once; keep in step with the live numbers.",
+    "emergencyNumber": "999",
+    "controlRoomNumbers": [
+      "01915000999",
+      "01965000999"
+    ]
   }
 }

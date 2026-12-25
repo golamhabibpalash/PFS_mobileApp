@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key>
+	<string>AIzaSyCfmB8t6Ed2eJEVHkA9DSh-VFzIAOETmCE</string>
+	<key>GCM_SENDER_ID</key>
+	<string>274679935477</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>net.banglalink.pfs</string>
+	<key>PROJECT_ID</key>
+	<string>pfsmobileapp-57916</string>
+	<key>STORAGE_BUCKET</key>
+	<string>pfsmobileapp-57916.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:274679935477:ios:6c38832663cd1cb9ac70bc</string>
+</dict>
+</plist>

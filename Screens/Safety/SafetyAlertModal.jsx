@@ -68,7 +68,8 @@ const SafetyAlertModal = ({
               {alert.message}
             </Text>
             <Text style={[safetyStyles.label, {marginTop: 14}]}>
-              Sent by: Security Control Room{'    '}
+              Sent by: {alert.sentBy || 'Security Control Room'}
+              {'    '}
               {formatTime(alert.sentOn)}
             </Text>
 

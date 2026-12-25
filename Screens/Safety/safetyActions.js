@@ -99,3 +99,32 @@ export const sendAlertReply = async (alert, response) => {
     };
   }
 };
+
+// Quick-message buttons on the Emergency page: a tap adds the phrase to the
+// message ("Fire or smoke. I am trapped"), a second tap takes it out again.
+// Whatever the employee typed themselves is kept.
+const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const phrasePattern = phrase =>
+  new RegExp(
+    `(^|[.!?]\\s*)${escapeRegExp(phrase.trim())}(?=\\s*[.!?]|\\s*$)`,
+    'i',
+  );
+
+/** True when the message already holds this phrase as one of its sentences. */
+export const hasQuickMessage = (message, phrase) =>
+  !!phrase?.trim() && phrasePattern(phrase).test(message || '');
+
+export const toggleQuickMessage = (message, phrase) => {
+  const text = message || '';
+  const clean = phrase.trim();
+  if (hasQuickMessage(text, clean)) {
+    return text
+      .replace(phrasePattern(clean), '$1')
+      .replace(/([.!?])\s*[.!?]+/g, '$1') // the full stop left behind
+      .replace(/^\s*[.!?]\s*/, '')
+      .replace(/\s+$/, '')
+      .replace(/[.!?]$/, '');
+  }
+  const base = text.replace(/[\s.]+$/, '');
+  return base ? `${base}. ${clean}` : clean;
+};

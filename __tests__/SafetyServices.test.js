@@ -21,6 +21,7 @@ const {
   errorMessage,
   sendEmergency,
   cancelEmergencyRequest,
+  sendEmergencyMessage,
 } = require('../Services/SafetyServices/SafetyApis');
 const {buildSosSms} = require('../Screens/Safety/safetyActions');
 const {requestSteps} = require('../Screens/Safety/SafetyHelpOnTheWay');
@@ -50,10 +51,12 @@ describe('SafetyApis', () => {
             Response: 'No reply',
             RespondedOnUtc: null,
           },
+          {AlertId: 8, Title: 'Drill', SentBy: 'Control Room Desk 2'},
         ],
       },
     });
-    const [alert] = await getMyAlerts();
+    const [alert, second] = await getMyAlerts();
+    expect(second.sentBy).toBe('Control Room Desk 2');
     expect(alert).toMatchObject({
       alertId: 7,
       title: "Fire alarm – Tiger's Den",
@@ -63,6 +66,8 @@ describe('SafetyApis', () => {
     });
     expect(alert.sentOn.toISOString()).toBe('2026-12-14T04:42:00.000Z');
     expect(alert.respondedOn).toBeNull();
+    // no SentBy from an older server: keep the design's default sender
+    expect(alert.sentBy).toBe('Security Control Room');
   });
 
   it('reads camelCase request fields too', async () => {
@@ -157,6 +162,73 @@ describe('cancelEmergencyRequest', () => {
     await expect(cancelEmergencyRequest(12)).rejects.toEqual({
       response: {status: 404},
     });
+  });
+});
+
+describe('employee follow-up messages', () => {
+  it('posts the text for the request', async () => {
+    axios.post.mockResolvedValue({data: {success: true}});
+    await sendEmergencyMessage(12, 'Still in the lift');
+    const [url, body] = axios.post.mock.calls[0];
+    expect(url).toMatch(/pfs\/api\/SafetyApi\/EmployeeMessage$/);
+    expect(body).toEqual({RequestId: 12, Text: 'Still in the lift'});
+  });
+
+  it('reads the sent messages and the assigned officer from the request', async () => {
+    axios.get.mockResolvedValue({
+      data: {
+        requests: [
+          {
+            id: 12,
+            assignedToName: 'Rahim',
+            messages: [
+              {text: 'Still in the lift', createdOnUtc: '2026-12-22T04:44:00'},
+            ],
+          },
+        ],
+      },
+    });
+    const [request] = await getMyRequests();
+    expect(request.assignedToName).toBe('Rahim');
+    expect(request.messages).toHaveLength(1);
+    expect(request.messages[0].text).toBe('Still in the lift');
+    expect(request.messages[0].sentOn.toISOString()).toBe(
+      '2026-12-22T04:44:00.000Z',
+    );
+  });
+
+  it('has no message list from a server that does not send one', async () => {
+    axios.get.mockResolvedValue({data: {requests: [{id: 12}]}});
+    const [request] = await getMyRequests();
+    expect(request.messages).toBeNull();
+    expect(request.notes).toEqual([]);
+  });
+
+  it('reads the notes Security sent to the employee', async () => {
+    axios.get.mockResolvedValue({
+      data: {
+        requests: [
+          {
+            id: 12,
+            notes: [
+              {
+                text: 'Guard is coming to level 6',
+                byName: 'Karim',
+                createdOnUtc: '2026-12-24T05:10:00',
+              },
+              {text: '', byName: 'Karim'},
+            ],
+          },
+        ],
+      },
+    });
+    const [request] = await getMyRequests();
+    expect(request.notes).toHaveLength(1);
+    expect(request.notes[0].text).toBe('Guard is coming to level 6');
+    expect(request.notes[0].byName).toBe('Karim');
+    expect(request.notes[0].sentOn.toISOString()).toBe(
+      '2026-12-24T05:10:00.000Z',
+    );
   });
 });
 

@@ -82,8 +82,8 @@ android {
         applicationId "com.blpfs"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 48
-        versionName "2.7.260823"
+        versionCode 54
+        versionName "2.8.261225"
         missingDimensionStrategy 'react-native-camera', 'general'        
     }
     signingConfigs {
@@ -178,3 +178,9 @@ dependencies {
     implementation project(':react-native-vector-icons')
 }
 apply from: file("../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"); applyNativeModulesAppBuildGradle(project)
+
+// Push notifications (Firebase Cloud Messaging). Without google-services.json the app still builds and runs,
+// and safety alerts appear when the app is opened, as before.
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
+}

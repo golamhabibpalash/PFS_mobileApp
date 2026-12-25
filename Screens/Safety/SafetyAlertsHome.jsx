@@ -1,4 +1,4 @@
-// "Safety Alerts" quick link: alerts waiting for a reply, recent alerts and
+// "Security Alerts" quick link: alerts waiting for a reply, recent alerts and
 // the employee's own emergency requests.
 import React, {useCallback, useState} from 'react';
 import {
@@ -133,7 +133,7 @@ const SafetyAlertsHome = ({navigation}) => {
 
   return (
     <View style={safetyStyles.page}>
-      <SafetyHeader title="Safety Alerts" variant="dark" />
+      <SafetyHeader title="Security Alerts" variant="dark" />
       <ScrollView
         contentContainerStyle={safetyStyles.content}
         refreshControl={

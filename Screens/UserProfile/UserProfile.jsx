@@ -18,6 +18,7 @@ import ImageComponent from '../../Components/ImageComponent';
 import {blBgColors, blFontColor, blFontSize} from '../../App/Accessibilities';
 import DynamicIcon from '../../Components/DynamicIcon';
 import {useNavigation} from '@react-navigation/native';
+import {unregisterPush} from '../../Services/SafetyServices/SafetyPush';
 import {
   useAuthDispatch,
   useAuthState,
@@ -119,6 +120,8 @@ const UserProfile = () => {
   ];
   const handleSignout = async () => {
     try {
+      // while the session still works: stop safety pushes to this phone
+      await unregisterPush();
       await clearSessionStorage();
       await axios.get(`${baseUrl}${adfsLogoutUrl}`);
     } catch (error) {

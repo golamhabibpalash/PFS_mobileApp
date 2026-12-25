@@ -6,6 +6,7 @@ import {
   Card,
   SafetyButton,
   SafetyHeader,
+  NoteStep,
   StatusStep,
   TextLink,
   callNumber,
@@ -18,6 +19,7 @@ import useRequestStatus from './useRequestStatus';
 import {
   EmergencyStatus,
   SafetyResponse,
+  getCachedSafetyConfig,
   getSafetyConfig,
   updateRequestLocation,
 } from '../../Services/SafetyServices/SafetyApis';
@@ -86,7 +88,7 @@ export const LocationShared = ({location, onShare, sharing}) => (
 const SafetyHelpOnTheWay = ({navigation, route}) => {
   const p = route.params || {};
   const sentAt = new Date(p.sentAt || Date.now());
-  const [config, setConfig] = useState(null);
+  const [config, setConfig] = useState(getCachedSafetyConfig);
   const [location, setLocation] = useState(p.location || null);
   const [sharing, setSharing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -142,7 +144,7 @@ const SafetyHelpOnTheWay = ({navigation, route}) => {
 
   return (
     <View style={safetyStyles.page}>
-      <SafetyHeader title="Help is on the way" />
+      <SafetyHeader title="Security Support" />
       <ScrollView contentContainerStyle={safetyStyles.content}>
         <Card>
           <Text style={[safetyStyles.h2, {fontSize: 20, marginBottom: 6}]}>
@@ -174,11 +176,18 @@ const SafetyHelpOnTheWay = ({navigation, route}) => {
             }
             detail={steps.ack.detail}
           />
-          <StatusStep
-            state={steps.onWay.state}
-            title="Security on the way"
-            detail={steps.onWay.detail}
-          />
+          {/* notes Security chose to show the employee, oldest first */}
+          {(request?.notes || []).map((n, i) => (
+            <NoteStep key={`note-${i}`} note={n} />
+          ))}
+          {request?.assignedToName &&
+          request?.statusId !== EmergencyStatus.Closed ? (
+            <StatusStep
+              state="done"
+              title="Assigned to"
+              detail={request.assignedToName}
+            />
+          ) : null}
           {request?.caseNumber ? (
             <Text style={safetyStyles.label}>Case {request.caseNumber}</Text>
           ) : null}

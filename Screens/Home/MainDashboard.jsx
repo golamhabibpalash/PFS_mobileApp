@@ -124,7 +124,7 @@ const MainDashboard = () => {
   const quickLinks = filteredMenu.flatMap(item => item.ChildNodes);
   if (!quickLinks.some(link => link.ChildUrl === SAFETY_LINK_URL)) {
     quickLinks.splice(Math.min(SAFETY_LINK_POSITION, quickLinks.length), 0, {
-      ChildTitle: 'Safety Alerts',
+      ChildTitle: 'Security Alerts',
       ChildUrl: SAFETY_LINK_URL,
       ChildIcon: 'shield-checkmark-outline',
       ChildIconType: 'Ionicons',
@@ -137,8 +137,8 @@ const MainDashboard = () => {
       style={styles.cardContainer}
       accessibilityLabel={
         safetyBadge > 0
-          ? `Safety Alerts, ${safetyBadge} waiting for your reply`
-          : 'Safety Alerts'
+          ? `Security Alerts, ${safetyBadge} waiting for your reply`
+          : 'Security Alerts'
       }
       onPress={() => navigation.navigate(SAFETY_LINK_URL)}>
       <View style={styles.card}>
@@ -164,7 +164,7 @@ const MainDashboard = () => {
             styles.cardText,
             safetyBadge > 0 && {color: safetyColors.red, fontWeight: '600'},
           ]}>
-          Safety Alerts
+          Security Alerts
         </Text>
       </View>
     </TouchableOpacity>

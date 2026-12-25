@@ -223,6 +223,34 @@ export const StatusStep = ({state, title, detail}) => (
   </View>
 );
 
+/** A note from Security in the status timeline. */
+export const NoteStep = ({note}) => (
+  <View
+    style={styles.noteStep}
+    accessible
+    accessibilityLabel={`Note from Security: ${note.text}`}>
+    <View style={styles.noteDot}>
+      <DynamicIcon
+        iconName="chatbubble-ellipses"
+        iconType="Ionicons"
+        iconSize={13}
+        iconColor="#fff"
+      />
+    </View>
+    <View style={styles.noteBody}>
+      <Text style={styles.noteTitle}>Note from Security</Text>
+      <Text style={styles.noteText}>{note.text}</Text>
+      {note.byName || note.sentOn ? (
+        <Text style={styles.noteMeta}>
+          {[note.byName, note.sentOn ? formatTime(note.sentOn) : null]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+      ) : null}
+    </View>
+  </View>
+);
+
 export const TextLink = ({
   title,
   onPress,
@@ -312,6 +340,31 @@ const styles = StyleSheet.create({
   stepCurrent: {borderColor: safetyColors.amber},
   stepTitle: {fontSize: 16, fontWeight: '600', color: safetyColors.ink},
   stepDetail: {fontSize: 13, color: safetyColors.muted, marginTop: 2},
+  noteStep: {flexDirection: 'row', alignItems: 'flex-start', marginBottom: 14},
+  noteDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    marginRight: 14,
+    marginTop: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: safetyColors.infoText,
+  },
+  noteBody: {
+    flex: 1,
+    backgroundColor: safetyColors.infoSoft,
+    borderRadius: 10,
+    padding: 10,
+  },
+  noteTitle: {fontSize: 13, fontWeight: '700', color: safetyColors.infoText},
+  noteText: {
+    fontSize: 16,
+    color: safetyColors.ink,
+    marginTop: 3,
+    lineHeight: 22,
+  },
+  noteMeta: {fontSize: 12, color: safetyColors.muted, marginTop: 4},
   textLink: {alignSelf: 'center', padding: 12},
   textLinkText: {fontSize: 15},
 });

@@ -10,6 +10,7 @@ import {callNumber} from './SafetyComponents';
 import {buildSosSms, runSafely, sendAlertReply} from './safetyActions';
 import {
   SafetyResponse,
+  getCachedSafetyConfig,
   getSafetyConfig,
   markAlertOpened,
   replyToAlert,
@@ -31,7 +32,7 @@ export const alertParams = alert => ({
 const AlertResponder = ({alert, onClose}) => {
   const navigation = useNavigation();
   const employee = useSelector(s => s.UserProfileLoad?.employeeData);
-  const [config, setConfig] = useState(null);
+  const [config, setConfig] = useState(getCachedSafetyConfig);
   const [busy, setBusy] = useState(null);
   const [offline, setOffline] = useState(null);
 

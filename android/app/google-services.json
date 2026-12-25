@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "274679935477",
+    "project_id": "pfsmobileapp-57916",
+    "storage_bucket": "pfsmobileapp-57916.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:274679935477:android:eb397166f13da645ac70bc",
+        "android_client_info": {
+          "package_name": "com.blpfs"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAIDKla-ApLsPJ_zKQfw5cs-vtPd06uJtk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

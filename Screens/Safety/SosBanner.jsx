@@ -1,16 +1,22 @@
-// Design page 1: "Emergency? Get help now" banner on the home screen.
-import React from 'react';
+// Design page 1: "Emergency? Seek help now" banner on the home screen.
+import React, {useEffect} from 'react';
 import {StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import DynamicIcon from '../../Components/DynamicIcon';
 import {safetyColors} from './SafetyComponents';
+import {getSafetyConfig} from '../../Services/SafetyServices/SafetyApis';
 
 const SosBanner = ({style}) => {
   const navigation = useNavigation();
+  // keep the Security numbers on the phone while it is online, so the Call
+  // buttons work if the internet is gone when the employee needs them
+  useEffect(() => {
+    getSafetyConfig();
+  }, []);
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel="Emergency. Get help now"
+      accessibilityLabel="Emergency. Seek help now"
       activeOpacity={0.85}
       onPress={() => navigation.navigate('EmergencyAssistance')}
       style={[styles.banner, style]}>
@@ -18,7 +24,7 @@ const SosBanner = ({style}) => {
         <Text style={styles.sosText}>SOS</Text>
       </View>
       <View style={{flex: 1}}>
-        <Text style={styles.title}>Emergency? Get help now</Text>
+        <Text style={styles.title}>Emergency? Seek help now</Text>
         <Text style={styles.sub}>Send location to Security or call 999</Text>
       </View>
       <DynamicIcon
